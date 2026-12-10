@@ -1,6 +1,0 @@
-{
-  "provider": "gemini",
-  "model": "models/gemini-flash-lite-latest",
-  "text_generation": true,
-  "structured_output": true
-}
