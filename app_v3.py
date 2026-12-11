@@ -311,9 +311,54 @@ elif menu == "AI 문제 생성":
 
         except Exception as e:
 
+            error_code = getattr(e, "code", None)
+            error_status = getattr(e, "status", None)
+
+            safe_code = str(error_code or "UNKNOWN")
+            if not (safe_code.isascii() and safe_code.isdigit() and len(safe_code) == 3):
+                safe_code = "UNKNOWN"
+
+            allowed_statuses = {
+                "INVALID_ARGUMENT",
+                "UNAUTHENTICATED",
+                "PERMISSION_DENIED",
+                "NOT_FOUND",
+                "RESOURCE_EXHAUSTED",
+                "DEADLINE_EXCEEDED",
+                "INTERNAL",
+                "UNAVAILABLE",
+                "FAILED_PRECONDITION",
+                "CANCELLED",
+                "UNKNOWN"
+            }
+
+            safe_status = str(error_status or "UNKNOWN")
+            if safe_status not in allowed_statuses:
+                safe_status = "UNKNOWN"
+
             st.error(
                 f"문제 생성 실패: {type(e).__name__}"
             )
+            st.info(
+                f"API 오류 코드: {safe_code} | "
+                f"API 오류 상태: {safe_status}"
+            )
+
+            error_guidance = {
+                "400": "API 요청 형식 확인 필요",
+                "401": "API 인증 설정 확인 필요",
+                "403": "API 접근 권한 확인 필요",
+                "404": "모델 접근 가능 여부 확인 필요",
+                "429": "API 할당량 또는 요청 한도 확인 필요",
+                "500": "Gemini 서버 내부 오류",
+                "503": "Gemini 서비스 일시적 장애 가능성",
+                "504": "API 응답 시간 초과 가능성"
+            }
+
+            st.warning(error_guidance.get(
+                safe_code,
+                "상세 오류 원인 추가 확인 필요"
+            ))
 
             if isinstance(e, ValueError):
                 st.warning(str(e))
