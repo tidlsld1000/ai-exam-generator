@@ -35,6 +35,60 @@ class QuestionQualityValidator:
     ]
 
     @staticmethod
+    def has_embedded_dialogue(text):
+
+        blocks = re.findall(
+            r"\[([^\[\]]+)\]",
+            text,
+            flags=re.DOTALL
+        )
+
+        for block in blocks:
+
+            turns = re.split(
+                r"\s*/\s*|\r?\n",
+                block
+            )
+
+            speakers = set()
+
+            for turn in turns:
+
+                match = re.fullmatch(
+                    r"\s*([가-힣A-Za-z][가-힣A-Za-z0-9 ]{0,19})"
+                    r"\s*[:：]\s*(.+?)\s*",
+                    turn,
+                    flags=re.DOTALL
+                )
+
+                if not match:
+                    continue
+
+                speaker = normalize(match.group(1))
+                speech = match.group(2).strip()
+
+                if len(speech) < 10:
+                    continue
+
+                if not re.search(r"[가-힣A-Za-z]", speech):
+                    continue
+
+                if re.search(
+                    r"생략|자료\s*없음|내용\s*없음"
+                    r"|미제공|누락|\.\.\.|…",
+                    speech
+                ):
+                    continue
+
+                speakers.add(speaker)
+
+            if len(speakers) >= 2:
+                return True
+
+        return False
+
+
+    @staticmethod
     def numeric_option(text):
 
         text = str(text).strip()
@@ -207,6 +261,12 @@ class QuestionQualityValidator:
                 text,
                 flags=re.IGNORECASE
             ):
+
+                if (
+                    pattern == self.MISSING_CONTEXT_PATTERNS[0]
+                    and self.has_embedded_dialogue(text)
+                ):
+                    continue
 
                 add(
                     "CONTEXT_REQUIRED",

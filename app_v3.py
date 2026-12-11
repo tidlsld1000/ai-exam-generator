@@ -95,7 +95,17 @@ if "review_token" not in st.session_state:
 
 st.sidebar.title("AI Exam Generator")
 
-st.sidebar.caption("V1.1 | AI 시험 학습 플랫폼")
+st.sidebar.caption("V1.1.1 | AI 시험 학습 플랫폼")
+st.sidebar.success("자동 모델 전환 활성화")
+st.sidebar.caption("기본 모델: Gemini 3.5 Flash")
+st.sidebar.caption("대체 모델: Gemini Flash Lite")
+st.sidebar.caption(
+    "429 또는 503 오류 발생 시 자동 전환합니다."
+)
+st.sidebar.caption(
+    "무료 할당량 내 사용을 권장하며 "
+    "두 모델 모두 제한되면 출제를 중단합니다."
+)
 
 menu = st.sidebar.radio(
     "메뉴",
@@ -244,8 +254,10 @@ elif menu == "AI 문제 생성":
         )
 
     st.caption(
-        "기본 최대 API 요청 2회, "
-        "재생성 사용 시 최대 4회"
+        "정상 출제 및 검증: 최대 2회 | "
+        "모델 자동 전환 포함: 최대 3회 | "
+        "재생성 포함: 최대 5회 "
+        "(실패한 요청 포함)"
     )
 
     if submitted:
@@ -349,7 +361,7 @@ elif menu == "AI 문제 생성":
                 "401": "API 인증 설정 확인 필요",
                 "403": "API 접근 권한 확인 필요",
                 "404": "모델 접근 가능 여부 확인 필요",
-                "429": "API 할당량 또는 요청 한도 확인 필요",
+                "429": "모델별 또는 프로젝트 API 할당량을 확인하세요. 자동 전환 후에도 실패하면 나중에 다시 시도하세요.",
                 "500": "Gemini 서버 내부 오류",
                 "503": "Gemini 서비스 일시적 장애 가능성",
                 "504": "API 응답 시간 초과 가능성"
@@ -385,6 +397,145 @@ elif menu == "AI 문제 생성":
             "API 요청",
             output["api_calls"]
         )
+
+        routing = output.get("model_routing") or {}
+
+        if routing:
+
+            st.markdown("#### AI 모델 사용 정보")
+
+            model_labels = {
+                "models/gemini-3.5-flash": "Gemini 3.5 Flash",
+                "models/gemini-flash-lite-latest": "Gemini Flash Lite"
+            }
+
+            def display_model(model):
+
+                if model is None:
+                    return "미실행"
+
+                return model_labels.get(model, "기타 모델")
+
+            events = routing.get("events", [])
+
+            fallback_events = [
+                event for event in events
+                if event.get("status") == "FAILED"
+                and event.get("code") in (429, 503)
+                and event.get("model")
+                    == routing.get("primary_model")
+            ]
+
+            fallback_attempted = any(
+                event.get("model")
+                    == routing.get("fallback_model")
+                for event in events
+            )
+
+            st.caption(
+                "최초 출제 모델: "
+                + display_model(output.get("model"))
+            )
+
+            st.caption(
+                "최초 검증 모델: "
+                + display_model(output.get("review_model"))
+            )
+
+            st.caption(
+                f'API 호출 예산: {output.get("api_calls", 0)}'
+                f' / {output.get("api_limit", 0)}회'
+            )
+
+            if fallback_events and fallback_attempted:
+
+                code = fallback_events[0].get("code")
+
+                reason = (
+                    "사용 한도 초과"
+                    if code == 429
+                    else "서비스 이용 불가"
+                )
+
+                st.warning(
+                    f"기본 모델 오류({code}: {reason})로 "
+                    "대체 모델 호출을 시도했습니다."
+                )
+
+            elif fallback_events:
+
+                st.warning(
+                    "기본 모델 오류가 발생했으나 "
+                    "대체 모델 호출은 실행되지 않았습니다."
+                )
+
+            else:
+
+                st.caption("모델 자동 전환 없음")
+
+            with st.expander("API 호출 상세 기록"):
+
+                for event in events:
+
+                    stage = {
+                        "generation": "문제 생성",
+                        "review": "정답 검증"
+                    }.get(event.get("stage"), "기타")
+
+                    status = {
+                        "SUCCESS": "응답 수신",
+                        "FAILED": "실패",
+                        "STARTED": "요청 시작"
+                    }.get(event.get("status"), "기타")
+
+                    code = event.get("code")
+
+                    code_text = (
+                        f" | 오류 코드: {code}"
+                        if type(code) is int
+                        and 100 <= code <= 599
+                        else ""
+                    )
+
+                    st.text(
+                        f'{event.get("attempt", 0)}회 | '
+                        f'{stage} | '
+                        f'{display_model(event.get("model"))} | '
+                        f'{status}{code_text}'
+                    )
+
+                for index, item in enumerate(
+                    output.get("rounds", []), 1
+                ):
+
+                    exam_info = item.get("exam", {})
+
+                    st.caption(
+                        f"{index}차 출제: "
+                        + display_model(exam_info.get("model"))
+                        + " | 검증: "
+                        + display_model(
+                            exam_info.get("review_model")
+                        )
+                    )
+
+            if any(
+                error in {
+                    "REGENERATION_ROUTING_UNAVAILABLE",
+                    "REGENERATION_API_UNAVAILABLE"
+                }
+                for error in output.get("recovery_errors", [])
+            ):
+
+                st.warning(
+                    "재생성 중 모델 사용 제한이 발생했습니다. "
+                    "기존 검증 결과를 유지합니다."
+                )
+
+            st.caption(
+                "AI 응답 수신 성공은 정답의 정확성이나 "
+                "최종 품질 승인을 보장하지 않습니다."
+            )
 
         st.warning(
             "아래 내용은 품질 검토용 초안입니다. "
@@ -1294,7 +1445,7 @@ elif menu == "시스템 정보":
     )
 
     st.write(
-        "프로젝트 버전: V1.1"
+        "프로젝트 버전: V1.1.1"
     )
 
     st.write(

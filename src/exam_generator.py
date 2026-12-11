@@ -135,12 +135,15 @@ class ExamGenerator:
         self,
         api_key,
         model_name,
-        rag_engine=None
+        rag_engine=None,
+        router=None
     ):
 
         self.model_name = model_name
         self.rag_engine = rag_engine
         self.api_calls = 0
+        self.router = router
+        self.last_model = None
 
         self.client = genai.Client(
             api_key=api_key,
@@ -444,17 +447,34 @@ class ExamGenerator:
 
         prompt = self.build_prompt(prepared)
 
-        self.api_calls += 1
+        def operation(model):
 
-        response = self.client.models.generate_content(
-            model=self.model_name,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                temperature=0.4,
-                response_mime_type="application/json",
-                response_schema=GeneratedExam
+            self.api_calls += 1
+
+            response = self.client.models.generate_content(
+                model=model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    temperature=0.4,
+                    response_mime_type="application/json",
+                    response_schema=GeneratedExam
+                )
             )
-        )
+
+            self.last_model = model
+            return response
+
+        if self.router is None:
+
+            response = operation(self.model_name)
+
+        else:
+
+            response = self.router.invoke(
+                "generation",
+                operation,
+                reserve=1
+            )
 
         if not response.text:
             raise ValueError("Gemini 빈 응답")
@@ -482,7 +502,7 @@ class ExamGenerator:
         return {
             "exam_id": uuid.uuid4().hex,
             "created_at": datetime.now().isoformat(),
-            "model": self.model_name,
+            "model": self.last_model,
             "request": prepared["request"].model_dump(),
             "generation_mode": prepared["mode"],
             "is_official_exam": False,

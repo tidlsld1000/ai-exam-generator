@@ -47,6 +47,33 @@ def equivalent_values(left, right):
     return normalize_value(left) == normalize_value(right)
 
 
+def equivalent_reasoning_values(left, right):
+
+    if equivalent_values(left, right):
+        return True
+
+    left_text = normalize_value(left)
+    right_text = normalize_value(right)
+
+    def sentence_value(text):
+
+        if not text:
+            return text
+
+        # Never alter numeric or symbolic-only values.
+        if not re.search(r"[A-Za-z가-힣]", text):
+            return text
+
+        return re.sub(r"[.!。]$", "", text).strip()
+
+    return (
+        bool(left_text)
+        and bool(right_text)
+        and sentence_value(left_text)
+        == sentence_value(right_text)
+    )
+
+
 def matching_options(value, options):
 
     return [
@@ -215,7 +242,7 @@ def inspect_reasoning(options, answer, reasoning):
 
         if value is not None:
 
-            if not equivalent_values(
+            if not equivalent_reasoning_values(
                 value,
                 options[number - 1]
             ):
@@ -224,10 +251,21 @@ def inspect_reasoning(options, answer, reasoning):
                     "STATED_OPTION_VALUE_MISMATCH"
                 )
 
-            issues.extend(
-                inspect_answer(
-                    options, answer, value
+            matches = [
+                index
+                for index, option in enumerate(options, 1)
+                if equivalent_reasoning_values(
+                    value, option
                 )
-            )
+            ]
+
+            if not matches:
+                issues.append("STATED_VALUE_NOT_FOUND")
+
+            elif len(matches) > 1:
+                issues.append("MULTIPLE_MATCHING_OPTIONS")
+
+            elif matches[0] != answer:
+                issues.append("ANSWER_VALUE_MISMATCH")
 
     return list(dict.fromkeys(issues))

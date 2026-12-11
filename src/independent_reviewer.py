@@ -38,10 +38,12 @@ class IndependentResponse(BaseModel):
 
 class IndependentAnswerReviewer:
 
-    def __init__(self, api_key, model_name):
+    def __init__(self, api_key, model_name, router=None):
 
         self.model_name = model_name
         self.api_calls = 0
+        self.router = router
+        self.last_model = None
 
         self.client = genai.Client(
             api_key=api_key,
@@ -196,17 +198,35 @@ class IndependentAnswerReviewer:
         ):
             raise ValueError("독립 검증 입력 필드 오류")
 
-        self.api_calls += 1
+        prompt = self.build_prompt(questions)
 
-        response = self.client.models.generate_content(
-            model=self.model_name,
-            contents=self.build_prompt(questions),
-            config=types.GenerateContentConfig(
-                temperature=0.1,
-                response_mime_type="application/json",
-                response_schema=IndependentResponse
+        def operation(model):
+
+            self.api_calls += 1
+
+            response = self.client.models.generate_content(
+                model=model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    temperature=0.1,
+                    response_mime_type="application/json",
+                    response_schema=IndependentResponse
+                )
             )
-        )
+
+            self.last_model = model
+            return response
+
+        if self.router is None:
+
+            response = operation(self.model_name)
+
+        else:
+
+            response = self.router.invoke(
+                "review",
+                operation
+            )
 
         if not response.text:
             raise ValueError("AI 검증 빈 응답")

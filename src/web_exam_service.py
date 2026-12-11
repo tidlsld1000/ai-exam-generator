@@ -14,6 +14,14 @@ from rag_engine import ExamRAGEngine
 from file_loader import extract_documents
 from quality_validator import QuestionQualityValidator
 from independent_reviewer import IndependentAnswerReviewer
+from model_router import (
+    ModelRouter,
+    BudgetExceeded,
+    ModelsUnavailable,
+    FALLBACK_MODEL,
+    FALLBACK_CODES
+)
+from google.genai.errors import APIError
 from quality_gate import QualityGate, question_fingerprint
 
 
@@ -439,7 +447,7 @@ class WebExamService:
 
         return records
 
-    def generate_once(self, request):
+    def generate_once(self, request, router=None):
 
         request = ExamRequest.model_validate(
             request
@@ -452,12 +460,14 @@ class WebExamService:
         generator = WebExamGenerator(
             key,
             self.model,
-            self.rag
+            self.rag,
+            router=router
         )
 
         reviewer = IndependentAnswerReviewer(
             key,
-            self.model
+            self.model,
+            router=router
         )
 
         before = generator.api_calls
@@ -476,6 +486,8 @@ class WebExamService:
             exam,
             reviewer
         )
+
+        exam["review_model"] = reviewer.last_model
 
         return exam, records
 
@@ -578,6 +590,12 @@ class WebExamService:
 
         initial_calls = self.api_calls
 
+        router = ModelRouter(
+            max_regeneration=max_regeneration,
+            primary=self.model,
+            fallback=FALLBACK_MODEL
+        )
+
         batch_id = uuid4().hex
 
         rounds = []
@@ -587,7 +605,8 @@ class WebExamService:
 
         try:
             exam, records = self.generate_once(
-                request
+                request,
+                router=router
             )
 
         except ValueError as error:
@@ -608,7 +627,8 @@ class WebExamService:
             regeneration_used = 1
 
             exam, records = self.generate_once(
-                request
+                request,
+                router=router
             )
 
         rounds.append({
@@ -631,6 +651,8 @@ class WebExamService:
             failed_indices
             and max_regeneration == 1
             and regeneration_used == 0
+            and router.remaining >= 2
+            and router.active_model is not None
         ):
 
             requested_regeneration_count = len(failed_indices)
@@ -644,12 +666,30 @@ class WebExamService:
             try:
 
                 retry_exam, retry_records = self.generate_once(
-                    retry_request
+                    retry_request,
+                    router=router
                 )
 
             except ValueError as error:
 
                 recovery_errors.append(str(error))
+                regeneration_used = 1
+
+            except (BudgetExceeded, ModelsUnavailable):
+
+                recovery_errors.append(
+                    "REGENERATION_ROUTING_UNAVAILABLE"
+                )
+                regeneration_used = 1
+
+            except APIError as error:
+
+                if getattr(error, "code", None) not in FALLBACK_CODES:
+                    raise
+
+                recovery_errors.append(
+                    "REGENERATION_API_UNAVAILABLE"
+                )
                 regeneration_used = 1
 
             else:
@@ -672,12 +712,23 @@ class WebExamService:
             for record in records
         )
 
+        actual_calls = self.api_calls - initial_calls
+
+        if actual_calls != router.calls:
+            raise RuntimeError("API call accounting mismatch")
+
+        if actual_calls > router.limit:
+            raise RuntimeError("API request budget exceeded")
+
         output = {
             "batch_id": batch_id,
             "created_at": datetime.now(
                 timezone.utc
             ).isoformat(),
-            "model": self.model,
+            "model": exam["model"],
+            "configured_model": self.model,
+            "review_model": exam.get("review_model"),
+            "model_routing": router.summary(),
             "request": request.model_dump(),
             "generation_mode": exam["generation_mode"],
             "reference_count": exam["reference_count"],
@@ -690,9 +741,8 @@ class WebExamService:
                 )
                 for r in records
             ),
-            "api_calls": (
-                self.api_calls - initial_calls
-            ),
+            "api_calls": actual_calls,
+            "api_limit": router.limit,
             "regeneration_count": regeneration_used + len(rounds) - 1,
             "recovery_errors": recovery_errors,
             "preserved_count": preserved_count,
