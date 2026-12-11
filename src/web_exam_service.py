@@ -331,7 +331,7 @@ class WebExamService:
     def prepare(self, request):
 
         request = ExamRequest.model_validate(
-            request
+            (request.model_dump() if isinstance(request, ExamRequest) else request)
         )
 
         self.refresh_rag()
@@ -450,7 +450,7 @@ class WebExamService:
     def generate_once(self, request, router=None):
 
         request = ExamRequest.model_validate(
-            request
+            (request.model_dump() if isinstance(request, ExamRequest) else request)
         )
 
         self.refresh_rag()
@@ -583,7 +583,7 @@ class WebExamService:
             )
 
         request = ExamRequest.model_validate(
-            request
+            (request.model_dump() if isinstance(request, ExamRequest) else request)
         )
 
         self.prepare(request)

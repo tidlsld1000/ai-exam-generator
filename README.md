@@ -1,480 +1,72 @@
-# AI Exam Generator V1.0
+# AI Exam Generator V1.1.2
 
-> RAG 기반 AI 맞춤형 시험 출제 및 학습 관리 시스템
+AI-powered CSAT question generation and multi-stage quality validation.
 
-## 프로젝트 소개
+## Supported Subjects
 
-AI Exam Generator는 사용자가 원하는 시험명,
-과목, 세부 주제, 난이도 및 문제 수를 입력하면
-Gemini API를 활용하여 맞춤형 시험 문제를
-생성하는 개인 학습 지원 시스템입니다.
+- Korean
+- Mathematics
+- English
 
-사용자가 제공한 참고 자료를 검색하여
-변형유형 및 신유형 문제를 생성하고,
-품질 검증, 문제은행, 자동 채점,
-오답노트 및 학습 통계를 통합 제공합니다.
+## Key Features
 
-## 개발자
+- On-demand question generation
+- Five-choice multiple-choice questions
+- Gemini AI generation and independent answer review
+- Python rule-based quality validation
+- Mathematical premise contradiction detection
+- SymPy-based rational limit verification
+- Individual option validation
+- Incorrect answer and multiple-answer detection
+- Selective question regeneration
+- Manual approval workflow
+- Exam practice and learning statistics
 
-- 이름: 인태준
-- 프로젝트 유형: AI 개발 포트폴리오
-- 버전: V1.0
-- 개발 환경: Google Colab
-- 개발 상태: 프로토타입 검증 완료
+## AI Models
 
-## 개발 목적
+- Primary: Gemini 3.5 Flash Lite
+- Fallback: Gemini 3.8 Flash
 
-- 시험 준비 과정에서 맞춤형 문제 제공
-- 참고 자료 기반 문제 생성
-- AI 생성 문제의 오류 및 부정확성 감소
-- 자동 채점과 오답 복습을 통한 학습 지원
-- 생성형 AI와 RAG 기술의 실제 서비스 적용
-
-## 주요 기능
-
-| 기능 | 설명 |
-|---|---|
-| AI 문제 생성 | Gemini 기반 맞춤형 문제 생성 |
-| 사용자 설정 | 시험명, 과목, 주제, 난이도, 문제 수 |
-| 변형유형 | 참고 자료 기반 응용 문제 생성 |
-| 신유형 | 새로운 문제 유형 생성 |
-| 자료 업로드 | PDF, TXT, CSV, JSON 지원 |
-| RAG 검색 | TF-IDF 및 FAISS 유사도 검색 |
-| 출처 추적 | 문제별 참고 문서 ID 확인 |
-| 품질 검증 | 규칙 기반 검사 |
-| 독립 검증 | 별도 AI 호출을 통한 정답 검토 |
-| 안전 승인 | 미검토 문제 자동 승인 차단 |
-| 문제은행 | 사용자 직접 검토 및 승인 |
-| 시험 응시 | 승인 문제 기반 시험 진행 |
-| 자동 채점 | 정답 및 점수 계산 |
-| 오답노트 | 오답과 미응답 문제 관리 |
-| 복습 기능 | 오답 재응시 및 복습 상태 관리 |
-| 학습 통계 | 점수, 정답률, 취약 주제 분석 |
-| 데이터 관리 | SQLite 기반 학습 기록 |
-| 웹 인터페이스 | Streamlit 기반 사용자 화면 |
-
-## 기술 스택
-
-| 분류 | 사용 기술 |
-|---|---|
-| Language | Python |
-| Generative AI | Google Gemini API |
-| RAG | TF-IDF, FAISS |
-| Machine Learning | scikit-learn |
-| Data Processing | Pandas, NumPy |
-| Data Validation | Pydantic |
-| Document Processing | pypdf |
-| Database | SQLite |
-| Frontend | Streamlit |
-| Testing | pytest, Streamlit AppTest |
-| Environment | Google Colab |
-| Version Control | Git, GitHub |
-
-## 시스템 아키텍처
-
-```mermaid
-flowchart TD
-    A[사용자] --> B[Streamlit Web UI]
-    B --> C[시험 출제 설정]
-    B --> D[참고 자료 업로드]
-    D --> E[문서 추출 및 전처리]
-    E --> F[TF-IDF / FAISS RAG]
-    C --> F
-    F --> G[Gemini 문제 생성]
-    G --> H[규칙 기반 품질 검증]
-    H --> I[독립 AI 정답 검증]
-    I --> J[검토 대기 문제]
-    J --> K[사용자 검토 및 승인]
-    K --> L[승인 문제은행]
-    L --> M[시험 응시]
-    M --> N[자동 채점]
-    N --> O[오답노트 및 복습]
-    N --> P[SQLite 학습 기록]
-    O --> P
-    P --> Q[학습 통계]
-```
-
-## 문제 생성 및 검증 과정
-
-1. 사용자 출제 조건 입력
-2. 참고 자료 검색
-3. Gemini API 문제 생성
-4. 문제 구조 및 선택지 검증
-5. 독립 AI 정답 검토
-6. 정답 및 해설의 검토 필요 여부 판단
-7. 미승인 문제 격리
-8. 사용자 직접 검토
-9. 승인 문제은행 등록
-10. 시험 응시 및 학습 기록 관리
-
-## 프로젝트 구조
-
-```text
-AI_Exam_Generator/
-├── app_v3.py
-├── requirements.txt
-├── model_config.json
-├── src/
-│   ├── file_loader.py
-│   ├── rag_engine.py
-│   ├── exam_generator.py
-│   ├── exam_generator_v2.py
-│   ├── quality_validator.py
-│   ├── independent_reviewer.py
-│   ├── quality_gate.py
-│   ├── question_bank.py
-│   ├── question_bank_v2.py
-│   ├── grading_engine.py
-│   ├── learning_store.py
-│   └── web_exam_service.py
-├── data/
-├── outputs/
-├── tests/
-├── logs/
-└── docs/
-```
-
-## 검증 성과
-
-| 검증 항목 | 결과 |
-|---|---:|
-| 구현된 주요 기능 | 18개 |
-| 확인 가능한 누적 검사 성공 | 1,273회 |
-| 최종 무결성 검사 | 71/71 PASS |
-| 백업 및 복원 검사 | 46/46 PASS |
-| Google Drive 백업 검사 | 20/20 PASS |
-| 복원 검증 파일 | 84개 |
-| 백업 해시 불일치 | 0개 |
-| 전체 참고 문서 | 25개 |
-| 출제 승인 문제 | 7개 |
-| 검토 대기 문제 | 8개 |
-
-누적 검사 성공 횟수에는 재검증 및
-중복 검사가 포함될 수 있습니다.
-위 수치는 개발 당시의 검증 결과이며,
-공개 저장소에 포함된 데이터 수와는
-다를 수 있습니다.
-
-## 실제 웹 검증
-
-- AI 문제 생성 및 독립 품질 검증
-- 사용자 직접 검토 및 문제 승인
-- 시험 응시 및 자동 채점
-- 오답노트 생성 및 복습
-- 학습 통계 반영
-- TXT 참고 자료 업로드
-- 신규 참고 자료 RAG 검색
-- 신규 자료 기반 문제 생성
-- 문제별 원본 참고 자료 확인
-
-## 실행 방법
-
-### 1. 의존성 설치
-
-```bash
-pip install -r requirements.txt
-```
-
-### 2. Gemini API 키 설정
-
-Gemini API 키를 환경변수
-`GEMINI_API_KEY`에 설정합니다.
-
-Google Colab에서는 보안 비밀에
-`GEMINI_API_KEY`를 등록할 수 있습니다.
-
-API 키를 소스코드에 직접 입력하거나
-GitHub에 공개하지 않습니다.
-
-### 3. 웹 애플리케이션 실행
-
-```bash
-streamlit run app_v3.py
-```
-
-로컬 환경에서는 기본적으로
-http://localhost:8501 에서 접속합니다.
-
-Google Colab에서는 별도의 포트 프록시
-연결이 필요합니다.
-
-새로운 환경에서의 전체 설치 및 재실행은
-추가 검증이 필요합니다.
-
-## 품질 및 안전 정책
-
-AI가 생성한 문제는 자동으로 정식 시험에
-등록되지 않습니다.
-
-규칙 기반 검사와 독립 AI 정답 검증을
-수행하더라도 문제의 정확성이 보장되지는
-않습니다.
-
-사용자가 문제 내용, 선택지, 정답 및 해설을
-직접 검토한 후 승인해야 합니다.
-
-실제 검증 과정에서 조건이 불충분한
-이진 탐색 트리 문제가 발견되었으며,
-해당 문제는 미승인 상태로 유지했습니다.
-
-## 한계점
-
-- 공식 기출문제 기반 출제 성능 미검증
-- AI 문제 및 해설의 오류 가능성
-- 독립 AI 검증의 동일 오류 가능성
-- 스캔 이미지 PDF OCR 미지원
-- 실제 브라우저 PDF 업로드 추가 검증 필요
-- Gemini API 일시 장애 가능성
-- 실제 웹 자동 재생성 추가 검증 필요
-- 검토자 신원 인증 미지원
-- 다중 사용자 및 공개 서비스 보안 미검증
-- 새로운 환경에서 전체 재실행 추가 검증 필요
-
-현재 버전은 개인 학습 및 포트폴리오용
-프로토타입이며 상용 서비스가 아닙니다.
-
-## 향후 개선 계획
-
-- 공식 기출문제 데이터셋 검증
-- 의미 기반 임베딩 검색 적용
-- 하이브리드 RAG 검색
-- 문제 조건 누락 및 모호성 검증 강화
-- 수학 및 계산 문제 자동 검증
-- OCR 기반 스캔 PDF 지원
-- 사용자별 맞춤형 취약 영역 분석
-- 모의고사 자동 구성
-- 사용자 인증 및 클라우드 배포
-
-## 개인정보 및 보안
-
-API 키, 개인 학습 기록, 개인 복구용 백업,
-비공개 사용자 업로드 자료는 공개 저장소에
-포함하지 않는 것을 원칙으로 합니다.
-
-
-## 공개 저장소 초기 데이터
-
-개인정보 보호를 위해 공개 버전은 다음과 같이
-초기화된 테스트 데이터를 제공합니다.
-
-- 자체 제작 참고 문서: 20개
-- 기존 승인 테스트 문제: 6개
-- 신규 개인 승인 문제: 0개
-- 검토 대기 문제: 0개
-- 개인 학습 기록: 0개
-- 사용자 업로드 자료: 0개
-
-개발 과정에서 기록한 검증 성과와
-공개 버전의 초기 데이터 수는 다릅니다.
-
-실행 후 생성되는 학습 기록과 사용자 자료는
-Git 추적 대상에서 제외됩니다.
-
-<!-- V1.1 RELEASE NOTES -->
-
-## V1.1 업데이트
-
-AI Exam Generator V1.1은 사용자가 원하는 시험명과
-세부 주제를 입력하면 AI가 예상문제를 생성하고,
-정답과 해설을 검증하는 시험 대비 학습 서비스입니다.
-
-### 웹 서비스
-
-- [AI Exam Generator](https://ai-exam-generator-itj.streamlit.app)
-- V1.1 배포 예정
-
-### 주요 신규 기능
-
-| 기능 | 설명 |
-|---|---|
-| 유연한 시험명 입력 | 수능, 정처기, 한능검 등 등록된 별칭 자동 변환 |
-| 세부 주제 정규화 | 극한, 스택큐 등 등록된 표현 자동 변환 |
-| 선택지 형식 지원 | 시험 프로필에 따른 4지선다 및 5지선다 |
-| AI 모델 개선 | Gemini 3.5 Flash |
-| 정답 교차 검증 | 생성 정답과 독립 풀이 결과 비교 |
-| 정답 값 검증 | 정답 번호와 실제 선택지 내용 비교 |
-| 선별 재생성 | 품질 검증 실패 문항만 최대 1회 재생성 |
-| 안전한 문제 등록 | 검토 및 승인 절차 유지 |
-| 채점 호환성 | 4지선다 및 5지선다 채점 지원 |
-| 오답노트 | 5지선다 복습 지원 |
-
-### 사용 예시
-
-| 시험명 입력 | 과목 | 세부 주제 입력 | 선택지 |
-|---|---|---|---|
-| 수능 | 수학 | 극한 | 5개 |
-| 정처기 | 자료구조 | 스택큐 | 4개 |
-| 전기기사 | 회로이론 | 옴의 법칙 | 4개 |
-
-### 시스템 구조
-
-```mermaid
-flowchart TD
-    A[사용자 시험 및 주제 입력] --> B[입력 정규화]
-    B --> C[시험별 출제 형식 결정]
-    C --> D[GENERAL 또는 RAG 출제 준비]
-    D --> E[Gemini 문제 생성]
-    E --> F[기본 규칙 검증]
-    F --> G[독립 정답 검증]
-    G --> H[정답 번호 및 값 교차 검증]
-    H --> I[품질 판정]
-    I --> J[검토 대기]
-    I --> K[실패 문항 선별 재생성]
-    K --> L[최종 품질 판정]
-    L --> J
-    J --> M[수동 검토 및 승인]
-    M --> N[시험 응시 및 채점]
-    N --> O[오답노트]
-```
-
-### 기술 스택
+## Technology Stack
 
 - Python
 - Streamlit
 - Google Gemini API
+- SymPy
 - Pydantic
-- TF-IDF / FAISS
-- SQLite
-- Git / GitHub
-- Google Colab
-- Windows PowerShell
+- FAISS
 
-### V1.1 실제 검증 결과
+## Validation
 
-| 시험 | 생성 문항 | 정답 일치 | 선택지 형식 |
-|---|---:|---:|---:|
-| 대학수학능력시험 | 3 | 3/3 | 5지선다 3/3 |
-| 정보처리기사 | 3 | 2/3 | 4지선다 3/3 |
-| 전기기사 | 3 | 3/3 | 4지선다 3/3 |
-| 합계 | 9 | 8/9 | 9/9 |
+The final live mathematics test passed 10/10 checks.
 
-- 실제 출제 및 검증 API 호출: 6회
-- 실제 출제 및 검증 시간 합계: 59.16초
-- 자동 품질 검사 통과: 8/9
-- 발견된 정답 불일치 문항: 1개
-- 해당 오류 문항 검토 대기 처리: 확인
-- 실제 생성 문항 자동 승인: 0개
+- API calls: 2
+- Execution time: 4.72 seconds
+- Unresolved questions: 0
 
-### 통합 검사 결과
+These results describe one final test case, not overall accuracy.
 
-| 검사 영역 | 결과 |
-|---|---:|
-| 문제 등록 및 중복 방지 | 7/7 PASS |
-| 수동 승인 및 정답 범위 검사 | 4/4 PASS |
-| 시험 응시 및 채점 | 7/7 PASS |
-| 오답노트 및 복습 | 9/9 PASS |
-| 전체 통합 검사 | 27/27 PASS |
-
-### 프로젝트의 한계 및 안전 정책
-
-- AI 예상문제는 공식 기출문제와 구분됩니다.
-- AI가 생성한 정답과 해설에 오류가 있을 수 있습니다.
-- 실제 출제 검사 결과는 소규모 표본이며 전체 정확도를
-  보장하지 않습니다.
-- 생성과 독립 풀이에 동일한 Gemini 모델을 사용합니다.
-- 독립 검증 결과가 일치해도 자동 승인하지 않습니다.
-- 시험별 선택지 형식은 등록된 프로필을 기준으로 하며,
-  모든 실제 시험 형식을 완전히 지원하지는 않습니다.
-- 등록되지 않은 시험은 기본 4지선다 형식을 사용합니다.
-- 수능 단답형 등 비객관식 문제는 현재 지원하지 않습니다.
-- V1.1 실제 출제 검사는 GENERAL 모드에서 진행했습니다.
-- 학습 데이터의 영구 보존은 보장하지 않습니다.
-- Gemini API 사용량과 비용은 API 계정 설정에 따릅니다.
-- Windows 보안 정책에 의해 FAISS 실행이 제한될 수 있으며,
-  Linux 환경에서 통합 검사를 완료했습니다.
-
-### 개발 목적
-
-AI 개발 직무 취업을 위한 개인 포트폴리오 프로젝트로,
-LLM 기반 콘텐츠 생성, 입력 정규화, 구조화된 출력 검증,
-품질 관리, 오류 복구 및 웹 서비스 배포를 구현했습니다.
-
-<!-- END V1.1 RELEASE NOTES -->
-
-
----
-
-## V1.1.1 업데이트
-
-Gemini API 장애 대응 및 AI 출제 품질 개선 버전입니다.
-
-### 주요 기능
-
-- Gemini 3.5 Flash 기본 모델 사용
-- Gemini Flash Lite 자동 대체 모델 지원
-- HTTP 429 및 503 오류 자동 대응
-- 요청별 API 호출 예산 관리
-- 검증 실패 문항 선택적 재생성
-- 실제 사용 모델 및 API 호출 이력 표시
-- 정답 문장부호 검증 개선
-- 한국사 대화 자료 인식 개선
-- 신뢰 근거 없는 자동 승인 방지
-
-### API 호출 정책
-
-| 실행 방식 | 최대 호출 |
-|---|---:|
-| 정상 출제 및 검증 | 2회 |
-| 모델 전환 포함 | 3회 |
-| 선택적 재생성 포함 | 4회 |
-| 모델 전환 및 재생성 포함 | 5회 |
-
-실패한 API 호출도 예산에 포함합니다.
-두 모델 모두 사용할 수 없으면 작업을 중단합니다.
-
-### 실제 출제 테스트
-
-| 과목 | 출제 결과 | 모델 전환 |
-|---|---|---|
-| 국어 | PASS | 없음 |
-| 수학 | PASS | 없음 |
-| 영어 | PASS | 없음 |
-| 통합과학 | PASS | 429 복구 |
-| 통합사회 | PASS | 429 복구 |
-| 한국사 | PASS | 429 복구 |
-
-### 최종 검증 결과
-
-| 검사 항목 | 결과 |
-|---|---|
-| 실제 출제 성공 | 6/6 |
-| 정답 일치 | 6/6 |
-| 실제 429 장애 복구 | 3/3 |
-| 전체 API 호출 | 15회 |
-| 평균 출제 및 검증 시간 | 19.37초 |
-| 총 출제 및 검증 시간 | 116.24초 |
-| 모의 통합 테스트 | 21/21 |
-| 품질 회귀 검사 | 6/6 |
-| 최종 정적 보안 검사 | 164/164 |
-| Python 문법 검사 | 17/17 |
-| JSON 문법 검사 | 10/10 |
-| 소스 무결성 | 33/33 |
-| 알려진 인증정보 패턴 발견 | 0건 |
-| 이메일 및 휴대전화 패턴 발견 | 0건 |
-| 자동 승인 문항 | 0개 |
-
-### 품질 개선
-
-- 기존 실제 문항의 품질 경고 없는 결과: 4/6에서 6/6으로 개선
-- 통합사회 문장부호 관련 오탐 개선
-- 한국사 대화 자료 관련 오탐 개선
-- 기존 AI 응답을 이용한 오프라인 회귀 검사
-- 추가 API 호출 없이 품질 개선 검증
-
-### 운영 정책 및 한계
-
-- 무료 API 사용을 전제로 설계했습니다.
-- 모델 전환은 무료 할당량 자체를 늘리지 않습니다.
-- 실제 장애 복구는 독립 검증 단계의 429 오류에서 확인했습니다.
-- 503 오류와 출제 단계 모델 전환은 모의 테스트로 검증했습니다.
-- 실제 검증 표본은 6문항이며 전체 정확도를 보장하지 않습니다.
-- 생성 문항은 공식 기출문제가 아닙니다.
-- 독립 검증에서도 동일 모델을 사용할 수 있습니다.
-- 문장부호 및 대화 자료 검사는 휴리스틱 기반입니다.
-- 정적 보안 검사는 전문 보안 감사를 대체하지 않습니다.
-- 바이너리 파일은 기존 파일과 해시 일치 여부를 확인했습니다.
-- 개발 및 통합 검증 완료, 실제 배포 검증 예정입니다.
-
-### 서비스 주소
+## Live Demo
 
 https://ai-exam-generator-itj.streamlit.app
+
+## Run Locally
+
+Install dependencies:
+
+    pip install -r requirements.txt
+
+Configure GEMINI_API_KEY securely, then run:
+
+    streamlit run app_v3.py
+
+## Limitations
+
+Generated questions are not official CSAT questions.
+Symbolic verification supports selected rational limit problems.
+Unsupported mathematical expressions use the existing review pipeline.
+AI-generated questions may contain errors and require manual approval.
+
+## Author
+
+In Taejun

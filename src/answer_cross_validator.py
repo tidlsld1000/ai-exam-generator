@@ -129,6 +129,132 @@ def inspect_answer(options, answer, stated_value=None):
     return list(dict.fromkeys(issues))
 
 
+def inspect_explicit_answer_numbers(
+    options,
+    answer,
+    reasoning
+):
+
+    if (
+        not isinstance(options, list)
+        or type(answer) is not int
+        or not 1 <= answer <= len(options)
+        or not isinstance(reasoning, str)
+    ):
+        return []
+
+    text = unicodedata.normalize(
+        "NFKC", reasoning
+    )
+
+    declarations = []
+
+    # Explicit corrections:
+    # 정답은 1번이 아니라 2번이다.
+    # 정답은 1번 0이 아니라 2번 1이므로
+
+    correction_pattern = (
+        r"정답\s*(?:은|이|:|=)?\s*"
+        r"\d{1,2}\s*번"
+        r"[^.!?\n]{0,40}?"
+        r"(?:아니라|아니고)\s*"
+        r"(\d{1,2})\s*번"
+    )
+
+    def collect_correction(match):
+
+        declarations.append(
+            int(match.group(1))
+        )
+
+        return " " * len(match.group(0))
+
+    remaining = re.sub(
+        correction_pattern,
+        collect_correction,
+        text
+    )
+
+    # Explicit answer-number declaration.
+    # 정답 번호는 2이다.
+    # 정답 번호: 2
+
+    number_pattern = (
+        r"정답\s*번호\s*"
+        r"(?:는|가|은|이|:|=)?\s*"
+        r"(\d{1,2})(?![\d.])"
+        r"(?:\s*번)?"
+        r"(?!\s*(?:이\s*아니|가\s*아니|아님))"
+    )
+
+    for match in re.finditer(
+        number_pattern, remaining
+    ):
+
+        declarations.append(
+            int(match.group(1))
+        )
+
+    # Explicit option declaration.
+    # Bare numerical answer values are excluded.
+
+    option_pattern = (
+        r"정답\s*(?:은|이|:|=)?\s*"
+        r"(\d{1,2})\s*번"
+        r"(?!\s*(?:이\s*아니|가\s*아니|아님))"
+    )
+
+    for match in re.finditer(
+        option_pattern, remaining
+    ):
+
+        declarations.append(
+            int(match.group(1))
+        )
+
+    reverse_pattern = (
+        r"(?:선택지\s*)?"
+        r"(\d{1,2})\s*번\s*"
+        r"(?:이|가|은|는)?\s*"
+        r"정답(?:이다|입니다|임)"
+    )
+
+    for match in re.finditer(
+        reverse_pattern, remaining
+    ):
+
+        declarations.append(
+            int(match.group(1))
+        )
+
+    numbers = set(declarations)
+
+    issues = []
+
+    if any(
+        not 1 <= number <= len(options)
+        for number in numbers
+    ):
+
+        issues.append(
+            "STATED_NUMBER_OUT_OF_RANGE"
+        )
+
+    if len(numbers) > 1:
+
+        issues.append(
+            "AMBIGUOUS_ANSWER_STATEMENT"
+        )
+
+    elif numbers and answer not in numbers:
+
+        issues.append(
+            "FINAL_ANSWER_INDEX_MISMATCH"
+        )
+
+    return issues
+
+
 def inspect_reasoning(options, answer, reasoning):
 
     issues = inspect_answer(options, answer)
@@ -145,21 +271,12 @@ def inspect_reasoning(options, answer, reasoning):
 
     declarations = []
 
-    # Explicit answer declarations.
-    # Ordinary option enumeration is excluded.
-
-    pattern = (
-        r"정답\s*(?:번호\s*)?"
-        r"(?:은|이|:|=)?\s*"
-        r"([1-5])\s*(?:번)?"
-        r"(?!\d)"
-    )
-
-    for match in re.finditer(pattern, text):
-
-        declarations.append(
-            (int(match.group(1)), None)
+    # Explicit answer-number validation.
+    issues.extend(
+        inspect_explicit_answer_numbers(
+            options, answer, reasoning
         )
+    )
 
     # Explicit option-to-answer conclusion.
 

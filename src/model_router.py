@@ -3,8 +3,8 @@
 from google.genai.errors import APIError
 
 
-PRIMARY_MODEL = "models/gemini-3.5-flash"
-FALLBACK_MODEL = "models/gemini-flash-lite-latest"
+PRIMARY_MODEL = "models/gemini-3.5-flash-lite"
+FALLBACK_MODEL = "models/gemini-3.8-flash"
 
 FALLBACK_CODES = frozenset({429, 503})
 

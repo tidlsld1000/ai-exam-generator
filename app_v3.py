@@ -95,10 +95,10 @@ if "review_token" not in st.session_state:
 
 st.sidebar.title("AI Exam Generator")
 
-st.sidebar.caption("V1.1.1 | AI 시험 학습 플랫폼")
+st.sidebar.caption("V1.1.2 | AI 시험 학습 플랫폼")
 st.sidebar.success("자동 모델 전환 활성화")
-st.sidebar.caption("기본 모델: Gemini 3.5 Flash")
-st.sidebar.caption("대체 모델: Gemini Flash Lite")
+st.sidebar.caption("기본 모델: Gemini 3.5 Flash Lite")
+st.sidebar.caption("대체 모델: Gemini 3.8 Flash")
 st.sidebar.caption(
     "429 또는 503 오류 발생 시 자동 전환합니다."
 )
@@ -203,15 +203,9 @@ elif menu == "AI 문제 생성":
 
     with st.form("generation_form_v2"):
 
-        exam = st.text_input(
-            "시험명",
-            placeholder="정보처리기사"
-        )
+        exam = st.selectbox("시험명", ["대학수학능력시험"], key="csat_generation_exam")
 
-        subject = st.text_input(
-            "과목명",
-            placeholder="자료구조"
-        )
+        subject = st.selectbox("과목명", ["국어", "수학", "영어"], key="csat_generation_subject")
 
         topic = st.text_input(
             "세부 주제"
@@ -405,8 +399,8 @@ elif menu == "AI 문제 생성":
             st.markdown("#### AI 모델 사용 정보")
 
             model_labels = {
-                "models/gemini-3.5-flash": "Gemini 3.5 Flash",
-                "models/gemini-flash-lite-latest": "Gemini Flash Lite"
+                "models/gemini-3.5-flash-lite": "Gemini 3.5 Flash Lite",
+                "models/gemini-3.8-flash": "Gemini 3.8 Flash"
             }
 
             def display_model(model):
@@ -634,15 +628,9 @@ elif menu == "참고 자료":
         stats["official_verified"]
     )
 
-    exam = st.text_input(
-        "자료의 시험명",
-        key="upload_exam_v2"
-    )
+    exam = st.selectbox("자료의 시험명", ["대학수학능력시험"], key="csat_reference_exam")
 
-    subject = st.text_input(
-        "자료의 과목명",
-        key="upload_subject_v2"
-    )
+    subject = st.selectbox("자료의 과목명", ["국어", "수학", "영어"], key="csat_reference_subject")
 
     uploaded = st.file_uploader(
         "참고 자료 선택",
@@ -1445,7 +1433,7 @@ elif menu == "시스템 정보":
     )
 
     st.write(
-        "프로젝트 버전: V1.1.1"
+        "프로젝트 버전: V1.1.2"
     )
 
     st.write(
