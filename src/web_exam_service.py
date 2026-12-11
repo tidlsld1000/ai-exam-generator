@@ -479,6 +479,82 @@ class WebExamService:
 
         return exam, records
 
+
+    @staticmethod
+    def requires_regeneration(record):
+
+        decision = record["decision"]
+        review = record.get("independent_review") or {}
+
+        if decision["status"] == "REGENERATION_REQUIRED":
+            return True
+
+        if decision["status"] == "QUARANTINED":
+
+            return (
+                bool(decision.get("ai_consistency_issues"))
+                or bool(review.get("answer_value_issues"))
+                or review.get("status") != "ANSWER_AGREEMENT"
+            )
+
+        return False
+
+    @staticmethod
+    def merge_regenerated_records(
+        original_records,
+        replacement_records,
+        failed_indices
+    ):
+
+        import copy
+        import unicodedata
+
+        if len(replacement_records) != len(failed_indices):
+            raise ValueError("재생성 문제 개수 불일치")
+
+        merged = copy.deepcopy(original_records)
+
+        def question_key(record):
+
+            text = record["question"]["question"]
+
+            return " ".join(
+                unicodedata.normalize(
+                    "NFKC", text
+                ).casefold().split()
+            )
+
+        occupied = {
+            question_key(record)
+            for record in original_records
+        }
+
+        replaced = 0
+
+        for index, candidate in zip(
+            failed_indices,
+            replacement_records
+        ):
+
+            if WebExamService.requires_regeneration(candidate):
+                continue
+
+            key = question_key(candidate)
+
+            if key in occupied:
+                continue
+
+            if candidate["decision"].get("release_approved"):
+                raise RuntimeError("Unexpected automatic approval")
+
+            merged[index] = copy.deepcopy(candidate)
+
+            occupied.add(key)
+
+            replaced += 1
+
+        return merged, replaced
+
     def generate(
         self,
         request,
@@ -506,34 +582,95 @@ class WebExamService:
 
         rounds = []
 
-        exam, records = self.generate_once(
-            request
-        )
+        recovery_errors = []
+        regeneration_used = 0
+
+        try:
+            exam, records = self.generate_once(
+                request
+            )
+
+        except ValueError as error:
+
+            recoverable_errors = {
+                "검증 결과 개수 불일치",
+                "검증 결과 ID 중복",
+                "검증 결과 ID 불일치"
+            }
+
+            if (
+                max_regeneration != 1
+                or str(error) not in recoverable_errors
+            ):
+                raise
+
+            recovery_errors.append(str(error))
+            regeneration_used = 1
+
+            exam, records = self.generate_once(
+                request
+            )
 
         rounds.append({
             "exam": exam,
             "records": records
         })
 
-        retry_needed = any(
-            r["decision"]["status"] ==
-            "REGENERATION_REQUIRED"
-            for r in records
-        )
 
-        # 오류 발생 시 전체 시험을 한 번 재생성한다.
-        # 기존 생성 결과도 감사 기록으로 보존한다.
+        failed_indices = [
+            index
+            for index, record in enumerate(records)
+            if self.requires_regeneration(record)
+        ]
 
-        if retry_needed and max_regeneration == 1:
+        preserved_count = len(records) - len(failed_indices)
+        replaced_count = 0
+        requested_regeneration_count = 0
 
-            exam, records = self.generate_once(
-                request
+        if (
+            failed_indices
+            and max_regeneration == 1
+            and regeneration_used == 0
+        ):
+
+            requested_regeneration_count = len(failed_indices)
+
+            retry_request = request.model_copy(
+                update={
+                    "count": requested_regeneration_count
+                }
             )
 
-            rounds.append({
-                "exam": exam,
-                "records": records
-            })
+            try:
+
+                retry_exam, retry_records = self.generate_once(
+                    retry_request
+                )
+
+            except ValueError as error:
+
+                recovery_errors.append(str(error))
+                regeneration_used = 1
+
+            else:
+
+                rounds.append({
+                    "exam": retry_exam,
+                    "records": retry_records
+                })
+
+                records, replaced_count = (
+                    self.merge_regenerated_records(
+                        records,
+                        retry_records,
+                        failed_indices
+                    )
+                )
+
+        unresolved_count = sum(
+            self.requires_regeneration(record)
+            for record in records
+        )
 
         output = {
             "batch_id": batch_id,
@@ -556,7 +693,12 @@ class WebExamService:
             "api_calls": (
                 self.api_calls - initial_calls
             ),
-            "regeneration_count": len(rounds) - 1,
+            "regeneration_count": regeneration_used + len(rounds) - 1,
+            "recovery_errors": recovery_errors,
+            "preserved_count": preserved_count,
+            "requested_regeneration_count": requested_regeneration_count,
+            "replaced_count": replaced_count,
+            "unresolved_count": unresolved_count,
             "records": records,
             "rounds": rounds,
             "is_official_exam": False

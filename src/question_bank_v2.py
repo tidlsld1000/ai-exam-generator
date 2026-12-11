@@ -391,7 +391,7 @@ class QuestionBankV2:
                 "검토 정답은 정수여야 합니다."
             )
 
-        if reviewed_answer not in (1, 2, 3, 4):
+        if reviewed_answer not in (1, 2, 3, 4, 5):
 
             raise ValueError(
                 "검토 정답 범위 오류"
@@ -432,6 +432,12 @@ class QuestionBankV2:
             if record_key(r) ==
             (exam_id, question_id)
         ]
+
+        if len(matches) == 1:
+            if not 1 <= reviewed_answer <= len(
+                matches[0]["question"]["options"]
+            ):
+                raise ValueError("검토 정답 범위 오류")
 
         if len(matches) != 1:
 

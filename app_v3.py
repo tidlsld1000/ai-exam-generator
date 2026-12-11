@@ -95,7 +95,7 @@ if "review_token" not in st.session_state:
 
 st.sidebar.title("AI Exam Generator")
 
-st.sidebar.caption("V1.0 | AI 시험 학습 플랫폼")
+st.sidebar.caption("V1.1 | AI 시험 학습 플랫폼")
 
 menu = st.sidebar.radio(
     "메뉴",
@@ -714,7 +714,7 @@ elif menu == "문제 검토 및 승인":
 
             reviewed_answer = st.radio(
                 "직접 검토한 정답",
-                [1, 2, 3, 4],
+                list(range(1, len(q['options']) + 1)),
                 index=None
             )
 
@@ -875,7 +875,7 @@ elif menu == "시험 응시":
 
                 selected = st.radio(
                     "답안 선택",
-                    options=[0, 1, 2, 3, 4],
+                    options=list(range(len(q['options']) + 1)),
                     format_func=lambda n, q=q: (
                         "미응답"
                         if n == 0
@@ -1050,7 +1050,7 @@ elif menu == "오답노트":
 
                 answer = st.radio(
                     "복습 답안",
-                    [1, 2, 3, 4],
+                    list(range(1, len(q['options']) + 1)),
                     index=None,
                     format_func=lambda n: (
                         f'{n}. {q["options"][n-1]}'
@@ -1249,7 +1249,7 @@ elif menu == "시스템 정보":
     )
 
     st.write(
-        "프로젝트 버전: V1.0"
+        "프로젝트 버전: V1.1"
     )
 
     st.write(

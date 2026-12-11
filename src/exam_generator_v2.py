@@ -79,7 +79,7 @@ class ExamGeneratorV2(ExamGenerator):
             if len({
                 normalize(option)
                 for option in question.options
-            }) != 4:
+            }) != len(question.options):
 
                 raise ValueError(
                     "선택지 정제 후 중복 발견"
@@ -87,7 +87,7 @@ class ExamGeneratorV2(ExamGenerator):
 
             if any(
                 re.match(
-                    r"^\s*[1-4][.)]\s+",
+                    r"^\s*[1-5][.)]\s+",
                     option
                 )
                 for option in question.options

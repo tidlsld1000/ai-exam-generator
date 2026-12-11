@@ -117,7 +117,7 @@ class ExamGradingEngine:
         }
 
     @staticmethod
-    def validate_answers(answers, valid_ids):
+    def validate_answers(answers, valid_ids, choice_counts=None):
 
         if not isinstance(answers, dict):
             raise ValueError("답안은 딕셔너리여야 함")
@@ -125,14 +125,20 @@ class ExamGradingEngine:
         if not set(answers).issubset(valid_ids):
             raise ValueError("존재하지 않는 문제 ID")
 
-        for value in answers.values():
+        for item_id, value in answers.items():
+
+            limit = (
+                choice_counts[item_id]
+                if choice_counts is not None
+                else 4
+            )
 
             if (
                 type(value) is not int
-                or not 1 <= value <= 4
+                or not 1 <= value <= limit
             ):
 
-                raise ValueError("답안은 1~4 정수")
+                raise ValueError(f"답안은 1~{limit} 정수")
 
     def submit_exam(self, session_id, answers):
 
@@ -148,7 +154,11 @@ class ExamGradingEngine:
 
         self.validate_answers(
             answers,
-            set(private)
+            set(private),
+            {
+                item_id: len(record["question"]["options"])
+                for item_id, record in private.items()
+            }
         )
 
         details = []

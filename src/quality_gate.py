@@ -2,6 +2,7 @@
 import re
 import json
 import hashlib
+from answer_cross_validator import inspect_reasoning
 
 
 def question_fingerprint(question):
@@ -49,10 +50,10 @@ class QualityGate:
         # 자연어 전체의 의미를 이해하는 검사는 아니다.
 
         patterns = [
-            r"정답(?:은|이|:)?\s*([1-4])\s*번",
+            r"정답(?:은|이|:)?\s*([1-5])\s*번",
             r"정답(?:은|이|:)?[^.\n]{0,40}"
-            r"\(([1-4])번\)",
-            r"선택지\s*([1-4])번이"
+            r"\(([1-5])번\)",
+            r"선택지\s*([1-5])번이"
         ]
 
         mentioned = set()
@@ -87,7 +88,7 @@ class QualityGate:
 
         if verdict == "SOLVABLE":
 
-            if type(answer) is not int or not 1 <= answer <= 4:
+            if type(answer) is not int or not 1 <= answer <= 5:
 
                 issues.append(
                     "AI_INVALID_ANSWER"
@@ -123,6 +124,24 @@ class QualityGate:
         issues = QualityGate.inspect_ai_consistency(
             review
         )
+
+        if (
+            review
+            and review.get("independent_verdict") == "SOLVABLE"
+        ):
+
+            cross_issues = inspect_reasoning(
+                question.get("options", []),
+                review.get("independent_answer"),
+                review.get("independent_reasoning", "")
+            )
+
+            issues.extend(
+                "CROSS_" + issue
+                for issue in cross_issues
+            )
+
+            issues = list(dict.fromkeys(issues))
 
         fingerprint = question_fingerprint(
             question

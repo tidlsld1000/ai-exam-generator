@@ -5,6 +5,7 @@ import unicodedata
 
 from collections import Counter
 from fractions import Fraction
+from answer_cross_validator import inspect_reasoning
 
 
 def normalize(text):
@@ -88,7 +89,7 @@ class QuestionQualityValidator:
 
         valid_options = (
             isinstance(options, list)
-            and len(options) == 4
+            and len(options) in (4, 5)
             and all(
                 isinstance(o, str)
                 and o.strip()
@@ -108,7 +109,7 @@ class QuestionQualityValidator:
             if len({
                 normalize(o)
                 for o in options
-            }) != 4:
+            }) != len(options):
 
                 add(
                     "DUPLICATE_OPTIONS",
@@ -117,7 +118,7 @@ class QuestionQualityValidator:
 
             if any(
                 re.match(
-                    r"^\s*[1-4][.)]\s+",
+                    r"^\s*[1-5][.)]\s+",
                     o
                 )
                 for o in options
@@ -130,7 +131,8 @@ class QuestionQualityValidator:
 
         valid_answer = (
             type(answer) is int
-            and 1 <= answer <= 4
+            and valid_options
+            and 1 <= answer <= len(options)
         )
 
         if not valid_answer:
@@ -177,6 +179,25 @@ class QuestionQualityValidator:
                 "DUPLICATE_SOURCE",
                 "출처 ID 중복"
             )
+
+        # Additional answer consistency validation
+        if valid_options and valid_answer:
+
+            cross_issues = inspect_reasoning(
+                options, answer, explanation
+            )
+
+            for issue in cross_issues:
+
+                add(
+                    "CROSS_" + issue,
+                    "정답 및 해설 교차 검증 오류: " + issue,
+                    severity=(
+                        "BLOCK"
+                        if issue == "EQUIVALENT_DUPLICATE_OPTIONS"
+                        else "REVIEW"
+                    )
+                )
 
         # 지문 누락 가능성 검사
         for pattern in self.MISSING_CONTEXT_PATTERNS:

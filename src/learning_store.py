@@ -211,7 +211,7 @@ class LearningStore:
 
                 status = "UNANSWERED"
 
-            elif type(selected) is not int or not 1 <= selected <= 4:
+            elif type(selected) is not int or not 1 <= selected <= len(q["options"]):
 
                 raise ValueError("잘못된 제출 답안")
 
@@ -490,15 +490,18 @@ class LearningStore:
 
         if (
             type(selected_answer) is not int
-            or not 1 <= selected_answer <= 4
+            or not 1 <= selected_answer <= 5
         ):
-            raise ValueError("복습 답안은 1~4 정수")
+            raise ValueError("복습 답안 범위 오류")
 
         self.get_review_question(note_id)
 
         record = self.catalog[note_id]
 
         q = record["question"]
+
+        if not 1 <= selected_answer <= len(q["options"]):
+            raise ValueError("복습 답안 범위 오류")
 
         is_correct = (
             selected_answer == q["answer"]
